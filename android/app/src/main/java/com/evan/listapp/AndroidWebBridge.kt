@@ -121,6 +121,9 @@ internal class AndroidWebBridge(
     @JavascriptInterface
     fun exportData(text: String): Boolean = activity.requestDataExport(text)
 
+    @JavascriptInterface
+    fun exportPlanTemplate(text: String): Boolean = activity.requestPlanExport(text)
+
     private fun openExternal(url: String): Boolean {
         val opened = AtomicBoolean(false)
         val latch = CountDownLatch(1)

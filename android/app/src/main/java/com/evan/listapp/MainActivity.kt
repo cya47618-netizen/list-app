@@ -18,6 +18,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingExport: String? = null
+    private var pendingExportMimeType = "text/plain"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,19 +87,27 @@ class MainActivity : Activity() {
         )
     }
 
-    internal fun requestDataExport(text: String): Boolean {
+    internal fun requestDataExport(text: String): Boolean =
+        requestExport(text, "text/plain", "List-记录.txt")
+
+    internal fun requestPlanExport(text: String): Boolean =
+        requestExport(text, "application/json", "plans.json")
+
+    private fun requestExport(text: String, mimeType: String, fileName: String): Boolean {
         if (pendingExport != null) return false
         pendingExport = text
+        pendingExportMimeType = mimeType
         runOnUiThread {
             try {
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TITLE, "List-记录.txt")
+                    type = mimeType
+                    putExtra(Intent.EXTRA_TITLE, fileName)
                 }
                 startActivityForResult(intent, REQUEST_EXPORT)
             } catch (error: Exception) {
                 pendingExport = null
+                pendingExportMimeType = "text/plain"
                 Toast.makeText(this, "无法打开文件保存窗口：${error.message}", Toast.LENGTH_LONG).show()
             }
         }
@@ -136,14 +145,20 @@ class MainActivity : Activity() {
         }
         if (requestCode == REQUEST_EXPORT) {
             val text = pendingExport
+            val mimeType = pendingExportMimeType
             pendingExport = null
+            pendingExportMimeType = "text/plain"
             if (resultCode != RESULT_OK || data?.data == null || text == null) return
             try {
                 contentResolver.openOutputStream(data.data!!)?.bufferedWriter(Charsets.UTF_8).use { writer ->
                     if (writer == null) throw IOException("无法写入所选文件。")
                     writer.write(text)
                 }
-                Toast.makeText(this, "记录已导出。", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    if (mimeType == "application/json") "计划备份已导出。" else "记录已导出。",
+                    Toast.LENGTH_SHORT
+                ).show()
             } catch (error: Exception) {
                 Toast.makeText(this, "导出失败：${error.message}", Toast.LENGTH_LONG).show()
             }
@@ -226,8 +241,12 @@ class MainActivity : Activity() {
                 show_main: function () { listNative.showMain(); },
                 quit_app: function () { return Promise.resolve(listNative.quitApp()); },
                 reload_app: function () { return listNative.reloadApp(); },
-                export_data: function (text) { return Promise.resolve(listNative.exportData(text)); }
+                export_data: function (text) { return Promise.resolve(listNative.exportData(text)); },
+                export_plan_template: function (text) { return Promise.resolve(listNative.exportPlanTemplate(text)); }
               };};
+              document.addEventListener("DOMContentLoaded", function () {
+                window.dispatchEvent(new Event("pywebviewready"));
+              }, {once: true});
             })();
             </script>
         """.trimIndent()

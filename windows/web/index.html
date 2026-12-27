@@ -52,7 +52,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .update-row .grow p{overflow-wrap:anywhere}
 .ringbox{margin-left:auto;text-align:center;flex:none}
 .ringbox .cap{font-size:12px;color:var(--muted);margin-top:4px}
-.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:860px){.grid{grid-template-columns:1fr}}
 .tab-pane{display:none}
 .tab-pane.active{display:block}
@@ -212,24 +212,64 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .btn{transition:transform .15s var(--ease),box-shadow .15s var(--ease),background .15s}
 .check,.iconbtn,.chip,.sw{transition:transform .15s var(--ease),background .15s,border-color .15s,box-shadow .15s}
 @media(max-width:860px){
-  .topbar{padding:7px 10px;gap:4px}
-  .logo{font-size:18px}
-  .clock{min-width:0;padding:4px 7px}
-  .clock .t{font-size:18px}
-  .clock.sub{padding-left:9px}
-  .top-progress{gap:4px;padding-left:6px}
-  .top-progress svg{width:38px;height:38px}
+  .topbar{width:100%;min-width:0;padding:7px 8px;gap:4px}
+  .logo{flex:none;font-size:18px}
+  .clocks{flex:1;min-width:0;gap:2px}
+  .clock{flex:1;min-width:0;padding:4px}
+  .clock .tz{font-size:9px;letter-spacing:0;white-space:nowrap}
+  .clock .t{font-size:clamp(14px,4.4vw,18px);letter-spacing:0}
+  .clock.sub{padding-left:6px}
+  .top-progress{flex:none;margin-left:0;gap:2px;padding-left:4px}
+  .top-progress svg{width:32px;height:32px}
+  .top-progress .cap{display:none}
   .top-progress .verdict{display:none}
-  .wrap{padding:14px 12px 100px}
+  .wrap{width:100%;padding:14px 12px calc(116px + env(safe-area-inset-bottom))}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .card{min-width:0;padding:18px 16px}
   .date-heading h1{font-size:24px}
   .hero{padding:8px 12px;gap:10px}
   .hero img{width:66px;height:66px}
   .agenda-item{grid-template-columns:62px 1fr;gap:10px}
   .agenda-item:not(:last-child)::after{left:66px}
-  .ten-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ten-day{min-height:92px;padding:10px}
-  .bottom-nav{width:calc(100% - 24px);justify-content:space-around;bottom:max(8px,env(safe-area-inset-bottom))}
-  .bottom-nav button{min-width:0;flex:1;padding:10px 4px}
+  .ten-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .ten-day{min-width:0;min-height:84px;padding:7px 4px;text-align:center}
+  .ten-day .ten-index{font-size:9px;white-space:nowrap}
+  .ten-day .ten-date{font-size:11px}
+  .ten-day .ten-count{font-size:10px}
+  .ten-day .ten-preview{display:none}
+  .calendar-scroll{width:100%;max-width:100%;overflow-x:hidden}
+  .calendar-grid,.week-grid,.month-grid{min-width:0}
+  .week-grid .calendar-day{min-height:120px}
+  .month-grid .calendar-day{height:72px}
+  .calendar-day{padding:5px 2px}
+  .calendar-event{font-size:9px;line-height:1.2;padding:2px 3px;margin-top:2px}
+  .calendar-more{font-size:9px;margin:2px 0}
+  .bottom-nav{width:calc(100% - 16px);justify-content:space-around;gap:2px;padding:5px;bottom:max(8px,env(safe-area-inset-bottom))}
+  .bottom-nav button{min-width:0;flex:1;padding:10px 2px;font-size:clamp(11px,3.2vw,13px);white-space:nowrap}
+  .wrap .focus .row.center{gap:6px}
+  .fring{max-width:100%}
+  .fring svg{max-width:100%}
+  #kitToast{left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:none}
+}
+@media(max-width:420px){
+  .topbar{padding:6px}
+  .logo{font-size:16px}
+  .clock .tz{font-size:8px}
+  .clock .t{font-size:clamp(12px,3.8vw,15px)}
+  .top-progress{border-left:0;padding-left:2px}
+  .top-progress svg{width:28px;height:28px}
+  .wrap{padding-left:10px;padding-right:10px}
+  .card{padding:16px 12px}
+  .subject-rates{grid-template-columns:1fr}
+  .bottom-nav button{padding:9px 1px;font-size:11px}
+  .bottom-nav button .nav-count{min-width:14px;margin-left:2px;padding:1px 3px}
+  .calendar-weekday{font-size:10px}
+  .calendar-day{font-size:11px}
+  .calendar-event{font-size:8px;padding:2px 1px}
+  .calendar-more{font-size:8px}
+  .focus .row.center .chip{padding:6px 10px}
+  #kitToast{padding-left:72px}
+  #kitToast img{width:62px;height:80px}
 }
 @media(prefers-reduced-motion:reduce){
   *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -375,9 +415,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
         <div id="subjectStats"></div>
       </section>
       <section class="card">
-        <h2>系统与自启</h2>
-        <p class="sub">数据本机保存，开启自启动后登录 Windows 即进入工作台</p>
-        <div class="switchrow">
+        <h2 id="systemTitle">系统与自启</h2>
+        <p class="sub" id="systemDescription">数据本机保存，开启自启动后登录 Windows 即进入工作台</p>
+        <div class="switchrow" id="autostartRow">
           <div class="grow"><b>开机自启动</b><p>登录 Windows 后自动打开 List（只写当前用户）</p></div>
           <button class="sw" id="swAuto" onclick="toggleAuto()"></button>
         </div>
@@ -389,11 +429,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
           </div>
         </div>
         <div class="row" style="margin-top:14px">
-          <button class="btn ghost small" type="button" onclick="document.getElementById('planTemplateFile').click()">导入计划模板</button>
+          <button class="btn ghost small" type="button" onclick="document.getElementById('planTemplateFile').click()">导入 plans.json</button>
           <input id="planTemplateFile" type="file" accept=".json,application/json" hidden onchange="importPlanTemplate(this)">
+          <button class="btn ghost small" type="button" onclick="exportPlanBackup()">导出计划备份</button>
           <button class="btn ghost small" onclick="exportData()">导出记录</button>
           <button class="btn ghost small" onclick="quitApp()">退出 List</button>
-          <span style="font-size:13px;color:var(--muted)">数据保存在本机 data/state.json</span>
+          <span id="storageHint" style="font-size:13px;color:var(--muted)">数据保存在本机 data/state.json</span>
         </div>
       </section>
     </div>
@@ -428,7 +469,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 </div></div>
 <script>
 "use strict";
-var ROUNDS=[],PLAN_START=new Date(),PLAN_DAYS=10,GAPS=[1,3,7,15,30];
+var ROUNDS=[],PLAN_TEMPLATE=null,PLAN_START=new Date(),PLAN_DAYS=10,GAPS=[1,3,7,15,30];
 var TEN_DAY_IMPORT_ID="",TEN_DAY_SCHEDULE=[],PLAN_SUBJECTS=[],PLAN_DISPLAY_NAME="";
 function applyPlanTemplate(template){
   if(!template||!Array.isArray(template.rounds)||!template.rounds.length||
@@ -452,6 +493,7 @@ function applyPlanTemplate(template){
     return Object.assign({},day,{date:dateKey(date)});
   });
   PLAN_SUBJECTS=template.subjects.slice();
+  PLAN_TEMPLATE=JSON.parse(JSON.stringify(template));
   PLAN_START=start;PLAN_DAYS=TEN_DAY_SCHEDULE.length;
   var typeSelect=document.getElementById("tType");
   typeSelect.innerHTML=PLAN_SUBJECTS.map(function(subject){
@@ -810,14 +852,17 @@ function renderPlanItem(plan){
     +'<button class="iconbtn" type="button" title="删除日程" aria-label="删除日程" onclick="delPlan('+idx+')">×</button></div>';
 }
 function renderCalendarDay(key,date,period){
-  var d=new Date(key+"T12:00:00"),items=plansForDate(key),limit=period==="week"?4:2;
-  var label=period==="week"?"日一二三四五六"[d.getDay()]+" "+d.getDate():d.getDate();
+  var d=new Date(key+"T12:00:00"),items=plansForDate(key);
+  var compact=window.matchMedia&&window.matchMedia("(max-width:520px)").matches;
+  var limit=compact?1:period==="week"?4:2;
+  var label=d.getDate();
   var classes="calendar-day"+(period==="month"&&d.getMonth()!==date.getMonth()?" outside":"")
     +(key===dateKey(date)?" selected":"")+(key===dateKey(bjNow())?" today":"");
   var preview=items.slice(0,limit).map(function(p){
-    return '<span class="calendar-event'+(planIsDone(p)?" done":"")+'">'+esc(planTimeText(p))+" "+esc(p.title)+'</span>';
+    var text=compact?(p.start||"全天"):planTimeText(p)+" "+p.title;
+    return '<span class="calendar-event'+(planIsDone(p)?" done":"")+'">'+esc(text)+'</span>';
   }).join("");
-  if(items.length>limit)preview+='<span class="calendar-more">还有 '+(items.length-limit)+" 项</span>";
+  if(items.length>limit)preview+='<span class="calendar-more">'+(compact?"+":"还有 ")+(items.length-limit)+(compact?"":" 项")+'</span>';
   return '<button class="'+classes+'" type="button" aria-label="'+key+"，"+items.length+' 项日程" onclick="selectPlanDate(\''+key+'\')">'
     +'<span class="calendar-date">'+label+'</span>'+preview+'</button>';
 }
@@ -1125,6 +1170,18 @@ function syncSwitches(){
   if(a&&a.get_autostart)a.get_autostart().then(function(on){
     document.getElementById("swAuto").className="sw"+(on?" on":"");});
 }
+function isAndroidApp(){return !!window.ListAndroid;}
+function configurePlatformUI(){
+  if(!isAndroidApp())return;
+  document.getElementById("systemTitle").textContent="安卓应用设置";
+  document.getElementById("systemDescription").textContent="计划和打卡仅保存在本机；更新通过 GitHub 检查并下载 APK";
+  var autostartRow=document.getElementById("autostartRow");
+  autostartRow.hidden=true;autostartRow.style.display="none";
+  document.getElementById("storageHint").textContent="数据保存在本机应用私有目录；计划可从本机 plans.json 导入";
+  document.getElementById("checkUpdateButton").textContent="检查 GitHub 更新";
+  document.getElementById("installUpdateButton").textContent="下载 APK";
+  document.getElementById("updateStatus").textContent="Android 更新检查已启用";
+}
 var pendingUpdate=null;
 function setUpdateStatus(message){document.getElementById("updateStatus").textContent=message;}
 function loadUpdateVersion(){
@@ -1132,14 +1189,14 @@ function loadUpdateVersion(){
   if(a&&a.get_app_version)a.get_app_version().then(function(version){
     setUpdateStatus("当前版本 v"+version+" · 启动时自动检查");
   }).catch(function(){setUpdateStatus("版本信息读取失败");});
-  else setUpdateStatus("Windows 桌面版可检查更新");
+  else setUpdateStatus(isAndroidApp()?"Android 版本信息读取失败":"Windows 桌面版可检查更新");
 }
 function checkForUpdates(){
   var a=api(),button=document.getElementById("checkUpdateButton");
   var installButton=document.getElementById("installUpdateButton");
-  if(!a||!a.check_update){setUpdateStatus("请在 Windows 桌面版中检查更新");return;}
+  if(!a||!a.check_update){setUpdateStatus(isAndroidApp()?"Android 更新服务未就绪":"请在 Windows 桌面版中检查更新");return;}
   pendingUpdate=null;installButton.hidden=true;button.disabled=true;
-  setUpdateStatus("正在连接 GitHub 检查更新…");
+  setUpdateStatus(isAndroidApp()?"正在检查 GitHub Android 新版本…":"正在连接 GitHub 检查更新…");
   a.check_update().then(function(result){
     if(!result||!result.status)throw new Error("更新服务返回无效结果。");
     setUpdateStatus(result.message||"检查完成。");
@@ -1155,8 +1212,8 @@ function checkForUpdates(){
 function installUpdate(){
   var a=api(),button=document.getElementById("installUpdateButton");
   if(!a||!a.install_update||!pendingUpdate)return;
-  if(!confirm("现在获取 v"+pendingUpdate.version+" 更新吗？"))return;
-  button.disabled=true;setUpdateStatus("正在下载并校验更新…");
+  if(!confirm((isAndroidApp()?"现在下载 Android v":"现在获取 v")+pendingUpdate.version+(isAndroidApp()?" APK 吗？":" 更新吗？")))return;
+  button.disabled=true;setUpdateStatus(isAndroidApp()?"正在打开 GitHub APK 下载…":"正在下载并校验更新…");
   a.install_update(pendingUpdate.version).then(function(result){
     if(!result||!result.ok)throw new Error(result&&result.message?result.message:"更新安装失败。");
     setUpdateStatus(result.message||"更新已就绪，正在重启。");
@@ -1167,7 +1224,23 @@ function installUpdate(){
     setUpdateStatus("更新失败："+(error&&error.message?error.message:"请检查网络和程序目录权限。"));
   });
 }
+function exportPlanBackup(){
+  if(!PLAN_TEMPLATE){alert("计划模板尚未加载，请稍后重试。");return;}
+  var text=JSON.stringify(PLAN_TEMPLATE,null,2),bridge=api();
+  if(bridge&&bridge.export_plan_template){
+    Promise.resolve(bridge.export_plan_template(text)).then(function(ok){
+      if(!ok)alert("无法导出计划备份，请重试。");
+    }).catch(function(){alert("导出计划备份失败，请重试。")});
+    return;
+  }
+  var blob=new Blob([text],{type:"application/json;charset=utf-8"});
+  var link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);link.download="plans.json";
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(function(){URL.revokeObjectURL(link.href);},1000);
+}
 function toggleAuto(){
+  if(isAndroidApp()){alert("安卓版本不提供应用自启动设置。");return;}
   var el=document.getElementById("swAuto"),on=!el.classList.contains("on");
   el.className="sw"+(on?" on":"");
   var a=api();
@@ -1229,6 +1302,7 @@ function init(){
   if(started)return;started=true;
   ensureTenDayPlan();
   organizeWorkspace();
+  configurePlatformUI();
   var bj=bjNow();
   document.getElementById("todayLine").textContent=bj.getFullYear()+"年"+(bj.getMonth()+1)+"月"+bj.getDate()+"日 · 星期"+"日一二三四五六"[bj.getDay()];
   var h=bj.getHours();
