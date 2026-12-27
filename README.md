@@ -57,14 +57,6 @@ GitHub Release 按平台分别使用 `windows-v*` 和 `android-v*` 标签。
 Windows 更新器只检查 Windows Release；Android 更新器只检查 Android Release。
 推送 Windows 标签时，GitHub Actions 构建并附加 EXE；Android APK 由本机脚本签名构建后单独发布。
 
-## Android 版
-
-Android 版使用 WebView 直接加载 `windows/web/index.html`，不另做原生界面，也没有悬浮挂件。
-Windows 与 Android 共用同一份 HTML；APK 从这份源码目录直接打包页面和 `plans.example.json`。
-计划 JSON 可在应用内选择并导入，只写入 Android 应用私有的 `files/data/`，不会写回源码、
-APK 或 Windows 上的个人文件；打卡和日程也只保存在手机本地，Android 云备份已关闭。
-Release 更新检查仍在共用界面中；获取新 APK 后由 Android 系统确认安装。
-本机打包脚本当前生成 v1.0.2（versionCode 3）；构建不会自动发布或覆盖 GitHub Release。
 
 在 Windows 上运行 `android\build-release.ps1` 会执行 Android 单元测试、构建并验证签名，
 并审计 APK 内 HTML 与 Windows 源文件一致、只含通用示例计划；产物为 `android\List.apk`。
@@ -78,7 +70,6 @@ cd windows
 python -m unittest discover -s tests -v
 ```
 
-Android 单元测试与 Release 构建由 `android\build-release.ps1` 一起执行。
 
 覆盖：本机配置加载、轮次换算、双时区换算、专注正倒计时、艾宾浩斯到期、
 数据往返（含每轮备注）、损坏降级、日程到期、自启命令、JS 桥接层和退出逻辑。
