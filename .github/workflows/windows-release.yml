@@ -3,7 +3,7 @@ name: Windows release
 on:
   push:
     tags:
-      - "v*"
+      - "windows-v*"
 
 permissions:
   contents: write
@@ -23,7 +23,7 @@ jobs:
       - name: Build Windows app
         run: |
           $root = $env:GITHUB_WORKSPACE
-          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $version = $env:GITHUB_REF_NAME -replace '^windows-v', ''
           python -c "import re,sys; assert re.fullmatch(r'\d+\.\d+\.\d+', sys.argv[1])" $version
           Set-Content -Path "$env:RUNNER_TEMP\version.txt" -Value $version -NoNewline -Encoding Ascii
           python -m PyInstaller --noconfirm --clean --onefile --windowed `
@@ -36,3 +36,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: windows/dist/List.exe
+          name: ${{ github.ref_name }}

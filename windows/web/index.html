@@ -385,10 +385,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
           <div class="grow"><b>软件更新</b><p id="updateStatus" aria-live="polite">正在读取版本信息…</p></div>
           <div class="update-actions">
             <button class="btn ghost small" id="checkUpdateButton" onclick="checkForUpdates()">检查更新</button>
-            <button class="btn gold small" id="installUpdateButton" onclick="installUpdate()" hidden>下载并重启</button>
+            <button class="btn gold small" id="installUpdateButton" onclick="installUpdate()" hidden>获取更新</button>
           </div>
         </div>
         <div class="row" style="margin-top:14px">
+          <button class="btn ghost small" type="button" onclick="document.getElementById('planTemplateFile').click()">导入计划模板</button>
+          <input id="planTemplateFile" type="file" accept=".json,application/json" hidden onchange="importPlanTemplate(this)">
           <button class="btn ghost small" onclick="exportData()">导出记录</button>
           <button class="btn ghost small" onclick="quitApp()">退出 List</button>
           <span style="font-size:13px;color:var(--muted)">数据保存在本机 data/state.json</span>
@@ -531,6 +533,34 @@ function load(done){
   }
 }
 function retryLoad(){hideLoadError();load(init);}
+function importPlanTemplate(input){
+  var file=input.files&&input.files[0],a=api();
+  if(!file)return;
+  input.value="";
+  if(!a||!a.import_plan_template){alert("当前运行方式不支持导入计划模板。");return;}
+  var reader=new FileReader();
+  reader.onerror=function(){alert("计划文件读取失败，请重试。");};
+  reader.onload=function(){
+    try{JSON.parse(String(reader.result));}
+    catch(e){alert("计划文件不是有效的 JSON。");return;}
+    save().then(function(ok){
+      if(!ok)throw new Error("当前数据保存失败，请重试后再导入。");
+      return a.import_plan_template(String(reader.result));
+    }).then(function(result){
+      if(result===true)return;
+      if(!result||!result.ok)throw new Error(result&&result.message?result.message:"计划文件格式无效。");
+      return true;
+    }).then(function(){
+      try{localStorage.removeItem("listState");}catch(e){}
+      alert("计划模板已导入本机。");
+      if(a.reload_app)a.reload_app();
+      else location.reload();
+    }).catch(function(error){
+      alert("导入失败："+(error&&error.message?error.message:"请检查计划文件后重试。"));
+    });
+  };
+  reader.readAsText(file,"UTF-8");
+}
 function merge(raw){if(!raw)return;
   if(Array.isArray(raw.custom_tasks))state.custom_tasks=raw.custom_tasks.filter(function(t){return t&&typeof t==="object";});
   if(Array.isArray(raw.plans))state.plans=raw.plans.filter(function(p){
@@ -543,8 +573,8 @@ function merge(raw){if(!raw)return;
   if(raw.settings&&typeof raw.settings==="object"&&!Array.isArray(raw.settings))for(var k in raw.settings)state.settings[k]=raw.settings[k];}
 function ensureTenDayPlan(){
   if(state.plan_imports.indexOf(TEN_DAY_IMPORT_ID)>=0)return;
-  if(state.plans.some(function(plan){return !!plan.importId;}))return;
-  state.plans=state.plans.filter(function(p){return p.importId!==TEN_DAY_IMPORT_ID;});
+  state.plans=state.plans.filter(function(plan){return !plan.importId;});
+  state.plan_imports=[];
   TEN_DAY_SCHEDULE.forEach(function(day){
     ROUNDS.forEach(function(base){
      var task=base.task,override=(day.overrides||{})[base.key]||{};
@@ -1125,11 +1155,12 @@ function checkForUpdates(){
 function installUpdate(){
   var a=api(),button=document.getElementById("installUpdateButton");
   if(!a||!a.install_update||!pendingUpdate)return;
-  if(!confirm("将下载并校验 v"+pendingUpdate.version+"，随后自动重启 List。现在更新吗？"))return;
+  if(!confirm("现在获取 v"+pendingUpdate.version+" 更新吗？"))return;
   button.disabled=true;setUpdateStatus("正在下载并校验更新…");
   a.install_update(pendingUpdate.version).then(function(result){
     if(!result||!result.ok)throw new Error(result&&result.message?result.message:"更新安装失败。");
     setUpdateStatus(result.message||"更新已就绪，正在重启。");
+    if(result.keep_open){button.disabled=false;return;}
     setTimeout(function(){a.quit_app();},700);
   }).catch(function(error){
     button.disabled=false;
@@ -1162,7 +1193,14 @@ function exportData(){
     var period=p.period==="week"?"周":p.period==="month"?"月":"日";
     var time=p.start&&p.end?p.start+"–"+p.end:"全天";
     lines.push((p.done?"[x] ":"[ ] ")+period+"计划 "+p.date+" "+time+" "+p.title+(p.detail?" · "+p.detail:""));});
-  var blob=new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"});
+  var text=lines.join("\n"),bridge=api();
+  if(bridge&&bridge.export_data){
+    bridge.export_data(text).then(function(ok){
+      if(!ok)alert("无法导出记录，请重试。");
+    }).catch(function(){alert("导出记录失败，请重试。")});
+    return;
+  }
+  var blob=new Blob([text],{type:"text/plain;charset=utf-8"});
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="List-记录.txt";a.click();URL.revokeObjectURL(a.href);
 }

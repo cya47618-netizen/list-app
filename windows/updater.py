@@ -28,9 +28,10 @@ def _read_app_version() -> str:
     return version
 
 
-RELEASE_API = "https://api.github.com/repos/cya47618-netizen/list-app/releases/latest"
+RELEASE_API = "https://api.github.com/repos/cya47618-netizen/list-app/releases?per_page=100"
 MAX_UPDATE_SIZE = 500 * 1024 * 1024
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$", re.IGNORECASE)
+_WINDOWS_TAG_RE = re.compile(r"^windows-v(\d+\.\d+\.\d+)$", re.IGNORECASE)
 _DIGEST_RE = re.compile(r"^sha256:([0-9a-f]{64})$", re.IGNORECASE)
 _ALLOWED_DOWNLOAD_HOSTS = {
     "github.com",
@@ -73,9 +74,24 @@ def _read_latest_release() -> dict | None:
         raise UpdateError("连接 GitHub 失败，请检查网络后重试。") from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise UpdateError("GitHub 返回的更新信息无法读取。") from exc
-    if not isinstance(data, dict):
+    if not isinstance(data, list):
         raise UpdateError("GitHub 返回的更新信息格式无效。")
-    return data
+    candidates = []
+    for release in data:
+        if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+            continue
+        match = _WINDOWS_TAG_RE.fullmatch(str(release.get("tag_name", "")))
+        if not match:
+            continue
+        candidates.append((version_tuple(match.group(1)), release))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+
+def _release_version(release: dict) -> str:
+    match = _WINDOWS_TAG_RE.fullmatch(str(release.get("tag_name", "")))
+    if not match:
+        raise UpdateError("Windows Release 标签格式无效。")
+    return match.group(1)
 
 
 def _release_asset(release: dict) -> tuple[str, str, str]:
@@ -104,10 +120,9 @@ def check_for_update() -> dict:
             return {
                 "status": "unreleased",
                 "current_version": APP_VERSION,
-                "message": "GitHub 仓库还没有发布版本。",
+                "message": "GitHub 仓库还没有 Windows Release。",
             }
-        tag = release.get("tag_name")
-        latest_version = str(tag or "").lstrip("vV")
+        latest_version = _release_version(release)
         latest_tuple = version_tuple(latest_version)
         if latest_tuple <= version_tuple(APP_VERSION):
             return {
@@ -135,8 +150,8 @@ def check_for_update() -> dict:
 def _verified_release(version: str) -> tuple[str, str, int]:
     release = _read_latest_release()
     if release is None:
-        raise UpdateError("GitHub 仓库还没有发布版本。")
-    latest_version = str(release.get("tag_name") or "").lstrip("vV")
+        raise UpdateError("GitHub 仓库还没有 Windows Release。")
+    latest_version = _release_version(release)
     if version_tuple(latest_version) != version_tuple(version):
         raise UpdateError("更新版本已变化，请重新检查更新。")
     if version_tuple(latest_version) <= version_tuple(APP_VERSION):

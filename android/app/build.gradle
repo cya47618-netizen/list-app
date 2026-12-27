@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId 'com.evan.listapp'
-        minSdk 26          // Android 8.0+（悬浮窗 TYPE_APPLICATION_OVERLAY 需要）
+        minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '1.0.1'
+        versionCode 3
+        versionName '1.0.2'
     }
 
     def releaseKeystore = System.getenv('LIST_RELEASE_KEYSTORE')
@@ -40,6 +40,11 @@ android {
         }
     }
     testOptions { unitTests.returnDefaultValues = true }
+    sourceSets {
+        main {
+            assets.srcDirs += file('../../windows/web')
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -47,8 +52,6 @@ android {
     kotlinOptions { jvmTarget = '17' }
 }
 
-// 零第三方依赖：只用 Android 系统 API（Activity / WindowManager / Service），
-// 不用 AndroidX/Compose，打包更简单、不易版本冲突。
 dependencies {
     testImplementation 'junit:junit:4.13.2'
 }

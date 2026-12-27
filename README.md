@@ -11,7 +11,7 @@
 - 今日学习安排：查看前后日程、历史补打卡、轮次备注与完成标准；未来日期可查看但不可提前打卡
 - 10天规划：10天两行五列总览、周历、月历共用一份日程；支持全天或定时安排、添加/删除/完成，轮次打卡与日历完成状态同步
 - 规划表单可为定时安排启用到点提醒；提醒页集中管理，提醒支持加入计划、稍后 10 分钟或忽略
-- 私人计划从本机配置加载；仓库仅含通用示例模板，首次运行会复制到本机并生成日期
+- 私人计划从本机配置加载；可在系统设置导入 JSON 模板。仓库仅含通用示例模板，首次运行会复制到本机并生成日期
 - 专注时钟：25/50/90 分钟预设 + 自定义分钟，顺时针正计时 / 逆时针倒计时可切换
 - 艾宾浩斯复习独立展示：完成学习轮次或计划后，系统按 1/3/7/15/30 天记忆曲线生成对应日期的复习内容，并填入复习轮
 - 统计：连续达标天数、各科完成率、累计轮次、10 天进度柱状图；4 轮达标 / 5 轮优秀 / 6 轮拉满
@@ -53,21 +53,23 @@ python list_app.py
 之后双击 exe 即可，不需要 Python。数据存在 `%LOCALAPPDATA%\List\data\state.json`，
 源码版和打包版共用此目录，切换启动方式也不会分叉。
 注意：exe 必须在 Windows 电脑上打包，压缩包里没有现成 exe。
-GitHub 仓库目前尚无 Release；首次同步代码后推送 `v1.0.1` 标签，工作流会生成第一个可更新版本。
+GitHub Release 按平台分别使用 `windows-v*` 和 `android-v*` 标签。
+Windows 更新器只检查 Windows Release；Android 更新器只检查 Android Release。
+推送 Windows 标签时，GitHub Actions 构建并附加 EXE；Android APK 由本机脚本签名构建后单独发布。
 
 ## Android 版
 
-Android 版使用原生 Kotlin 界面，提供今日安排与历史补打卡、10 天/周/月计划、
-提醒、专注计时、艾宾浩斯复习、统计、Kit 悬浮挂件和 GitHub Release 更新检查。
-首次启动从 APK 内的 `plans.example.json` 复制通用模板到应用私有目录，
-计划和打卡保存在手机应用私有存储的 `files/data/` 中；Android 云备份已关闭。
-APK 不包含 `plans.json`、`state.json` 或真实个人计划。更新检查发现新版本后会打开
-Release 下载页，APK 的最终安装仍由 Android 系统确认；开机恢复挂件也可能受系统后台策略限制。
+Android 版使用 WebView 直接加载 `windows/web/index.html`，不另做原生界面，也没有悬浮挂件。
+Windows 与 Android 共用同一份 HTML；APK 从这份源码目录直接打包页面和 `plans.example.json`。
+计划 JSON 可在应用内选择并导入，只写入 Android 应用私有的 `files/data/`，不会写回源码、
+APK 或 Windows 上的个人文件；打卡和日程也只保存在手机本地，Android 云备份已关闭。
+Release 更新检查仍在共用界面中；获取新 APK 后由 Android 系统确认安装。
+本机打包脚本当前生成 v1.0.2（versionCode 3）；构建不会自动发布或覆盖 GitHub Release。
 
 在 Windows 上运行 `android\build-release.ps1` 会执行 Android 单元测试、构建并验证签名，
-产物为 `android\List.apk`。首次构建会在 `%LOCALAPPDATA%\List\signing\` 创建独立签名密钥，
-密码由当前 Windows 用户的 DPAPI 保护；不要删除或提交该密钥，后续 APK 更新必须沿用同一密钥。
-打包 APK 由本机签名后附加到对应 GitHub Release；GitHub Actions 工作流负责构建 Windows EXE。
+并审计 APK 内 HTML 与 Windows 源文件一致、只含通用示例计划；产物为 `android\List.apk`。
+本机现有签名密钥位于 `%LOCALAPPDATA%\List\signing\`，由当前 Windows 用户的 DPAPI 保护；
+后续 APK 更新必须沿用此密钥，不能提交密钥或其密码。此脚本只在签名材料缺失时首次生成密钥。
 
 ## 测试
 
@@ -101,11 +103,11 @@ List-Windows/
 │  ├─ requirements.txt   pywebview
 │  ├─ run.bat / install-deps.bat / build.bat
 │  └─ tests/             单元测试
-└─ android/              安卓悬浮窗版源码（可选附带，Android Studio 打包）
+└─ android/              Android WebView 应用源码与本机签名打包脚本
 ```
 
 ## 说明
 
 - 计划与打卡属于个人数据：不要把 `plans.json`、`state.json` 或备份文件提交到公开仓库。
-- 公开仓库 Release 由 `.github/workflows/windows-release.yml` 在推送 `v*` 标签后构建；
-  更新器从 Release 获取 `List.exe`，仅接受 GitHub 提供有效 SHA-256 摘要的安装包。
+- 公开仓库 Release 由 `.github/workflows/windows-release.yml` 在推送 `windows-v*` 标签后构建；
+  Windows 更新器只读取 `windows-v*` Release 的 `List.exe`，并要求 GitHub 提供有效 SHA-256 摘要。

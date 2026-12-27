@@ -1,5 +1,6 @@
 package com.evan.listapp
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,7 +17,7 @@ data class UpdateCheck(
 
 object AndroidUpdater {
     private const val RELEASE_API =
-        "https://api.github.com/repos/cya47618-netizen/list-app/releases/latest"
+        "https://api.github.com/repos/cya47618-netizen/list-app/releases?per_page=100"
 
     fun check(currentVersion: String = BuildConfig.VERSION_NAME): UpdateCheck {
         val connection = URL(RELEASE_API).openConnection() as HttpURLConnection
@@ -32,12 +33,15 @@ object AndroidUpdater {
             if (status !in 200..299) {
                 throw IllegalStateException("GitHub 返回 HTTP $status。")
             }
-            val release = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
-                JSONObject(it.readText())
+            val releases = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                JSONArray(it.readText())
             }
-            val tag = release.optString("tag_name").removePrefix("v")
-            if (compareVersions(tag, currentVersion) <= 0) {
-                UpdateCheck(currentVersion, tag, null, "当前已是最新版本。")
+            val release = selectAndroidRelease(releases)
+                ?: return UpdateCheck(currentVersion, null, null, "GitHub 还没有 Android Release。")
+            val latestVersion = androidVersionFromTag(release.optString("tag_name"))
+                ?: throw IllegalStateException("Android Release 标签格式无效。")
+            if (compareVersions(latestVersion, currentVersion) <= 0) {
+                UpdateCheck(currentVersion, latestVersion, null, "当前已是最新版本。")
             } else {
                 val assets = release.optJSONArray("assets")
                     ?: throw IllegalStateException("Release 没有 APK 安装包。")
@@ -52,7 +56,7 @@ object AndroidUpdater {
                 ) {
                     throw IllegalStateException("APK 缺少可信的 SHA-256 校验信息。")
                 }
-                UpdateCheck(currentVersion, tag, download, "发现新版本 v$tag。")
+                UpdateCheck(currentVersion, latestVersion, download, "发现新版本 v$latestVersion。")
             }
         } finally {
             connection.disconnect()
@@ -71,5 +75,28 @@ object AndroidUpdater {
             if (a[index] != b[index]) return a[index].compareTo(b[index])
         }
         return 0
+    }
+
+    internal fun selectAndroidRelease(releases: JSONArray): JSONObject? {
+        val candidates = (0 until releases.length()).mapNotNull { index ->
+            val release = releases.optJSONObject(index) ?: return@mapNotNull null
+            if (release.optBoolean("draft") || release.optBoolean("prerelease")) return@mapNotNull null
+            val version = androidVersionFromTag(release.optString("tag_name")) ?: return@mapNotNull null
+            version to release
+        }
+        val latestVersion = latestAndroidVersion(candidates.map { it.first }) ?: return null
+        return candidates.firstOrNull { it.first == latestVersion }?.second
+    }
+
+    internal fun androidVersionFromTag(tag: String): String? =
+        Regex("^android-v(\\d+\\.\\d+\\.\\d+)$").matchEntire(tag)?.groupValues?.get(1)
+
+    internal fun latestAndroidVersion(tags: Iterable<String>): String? {
+        var latest: String? = null
+        for (tag in tags) {
+            val version = androidVersionFromTag(tag) ?: continue
+            if (latest == null || compareVersions(version, latest) > 0) latest = version
+        }
+        return latest
     }
 }

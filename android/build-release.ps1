@@ -83,19 +83,47 @@ try {
     }
     $env:ANDROID_SDK_ROOT = $sdk
     $env:ANDROID_HOME = $sdk
+    $apksigner = Join-Path $sdk "build-tools\34.0.0\apksigner.bat"
+    if (!(Test-Path $apksigner)) { throw "Android apksigner was not found." }
+    $apk = Join-Path $android "List.apk"
+    $previousSigner = $null
+    if (Test-Path $apk) {
+        $previousSignature = & $apksigner verify --print-certs $apk 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "Existing APK signature verification failed." }
+        $previousMatch = [regex]::Match(($previousSignature -join "`n"),
+            "Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})",
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        if (!$previousMatch.Success) { throw "Existing APK signer fingerprint could not be read." }
+        $previousSigner = $previousMatch.Groups[1].Value.ToLowerInvariant()
+    }
 
-    & $gradlePath -p $android testDebugUnitTest assembleRelease --no-daemon
+    & $gradlePath -p $android clean testDebugUnitTest assembleRelease --no-daemon `
+        --max-workers=1
     if ($LASTEXITCODE -ne 0) { throw "Android tests or release build failed." }
 
     $builtApk = Join-Path $app "build\outputs\apk\release\app-release.apk"
     if (!(Test-Path $builtApk)) { throw "Signed release APK was not produced." }
-    $apk = Join-Path $android "List.apk"
     Copy-Item -LiteralPath $builtApk -Destination $apk -Force
 
-    $apksigner = Join-Path $sdk "build-tools\34.0.0\apksigner.bat"
-    if (!(Test-Path $apksigner)) { throw "Android apksigner was not found." }
-    & $apksigner verify --verbose --print-certs $apk
+    $signatureOutput = & $apksigner verify --verbose --print-certs $apk 2>&1
     if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed." }
+    $signatureMatch = [regex]::Match(($signatureOutput -join "`n"),
+        "Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})",
+        [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    if (!$signatureMatch.Success) { throw "New APK signer fingerprint could not be read." }
+    if ($previousSigner -and
+        $signatureMatch.Groups[1].Value.ToLowerInvariant() -ne $previousSigner) {
+        throw "The rebuilt APK is not signed with the existing release key."
+    }
+    $signatureOutput
+
+    $aapt = Join-Path $sdk "build-tools\34.0.0\aapt.exe"
+    if (!(Test-Path $aapt)) { throw "Android aapt was not found." }
+    $manifestDump = & $aapt dump xmltree $apk AndroidManifest.xml 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "APK manifest inspection failed." }
+    if (($manifestDump -join "`n") -match "OverlayService|BootReceiver|ReminderReceiver|SYSTEM_ALERT_WINDOW|FOREGROUND_SERVICE|RECEIVE_BOOT_COMPLETED") {
+        throw "APK still declares a floating widget or startup service."
+    }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($apk)
@@ -106,6 +134,24 @@ try {
         }
         if ($names -notcontains "assets/plans.example.json") {
             throw "APK is missing the generic example plan."
+        }
+        foreach ($asset in @("index.html", "plans.example.json")) {
+            $sourcePath = Join-Path $android "..\windows\web\$asset"
+            $entry = $archive.GetEntry("assets/$asset")
+            if (!$entry) { throw "APK is missing the shared Windows asset: $asset" }
+            $sourceBytes = [IO.File]::ReadAllBytes($sourcePath)
+            $archiveStream = $entry.Open()
+            $memory = New-Object IO.MemoryStream
+            try {
+                $archiveStream.CopyTo($memory)
+                $apkBytes = $memory.ToArray()
+            } finally {
+                $memory.Dispose()
+                $archiveStream.Dispose()
+            }
+            if ([Convert]::ToBase64String($sourceBytes) -ne [Convert]::ToBase64String($apkBytes)) {
+                throw "APK asset does not exactly match the Windows source: $asset"
+            }
         }
     } finally {
         $archive.Dispose()

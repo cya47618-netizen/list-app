@@ -237,6 +237,20 @@ class Api:
         _configure_core_schedule(template)
         return template
 
+    def import_plan_template(self, text: str) -> dict:
+        try:
+            template = _validate_plan_template(json.loads(text))
+            with self._state_lock:
+                state = core.load_state(STATE_PATH)
+                state.plans = [plan for plan in state.plans if not plan.get("importId")]
+                state.plan_imports = []
+                core.save_state(STATE_PATH, state)
+                _write_json(PLAN_TEMPLATE_PATH, template)
+            _configure_core_schedule(template)
+        except (TypeError, ValueError, OSError) as exc:
+            return {"ok": False, "message": str(exc) or "计划文件格式无效。"}
+        return {"ok": True}
+
     def check_update(self) -> dict:
         return updater.check_for_update()
 

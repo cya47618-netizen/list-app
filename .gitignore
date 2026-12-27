@@ -16,6 +16,7 @@ __pycache__/
 
 # Android build output and local signing material
 /android/.gradle/
+/android/build/
 /android/local.properties
 /android/app/build/
 **/*.apk

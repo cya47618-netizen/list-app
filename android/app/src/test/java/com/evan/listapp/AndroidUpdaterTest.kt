@@ -15,4 +15,12 @@ class AndroidUpdaterTest {
     fun rejectsMalformedVersion() {
         AndroidUpdater.compareVersions("latest", "1.0.1")
     }
+
+    @Test
+    fun selectsNewestAndroidTagAndIgnoresOtherPlatforms() {
+        val latest = AndroidUpdater.latestAndroidVersion(
+            listOf("windows-v9.0.0", "android-v1.0.3", "android-v1.0.10")
+        )
+        assertEquals("1.0.10", latest)
+    }
 }

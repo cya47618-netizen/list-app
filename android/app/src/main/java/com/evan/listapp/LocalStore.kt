@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import java.time.ZoneId
 
 class LocalStore(context: Context) {
     private val appContext = context.applicationContext
@@ -21,7 +22,7 @@ class LocalStore(context: Context) {
             val template = appContext.assets.open("plans.example.json").bufferedReader().use {
                 JSONObject(it.readText())
             }
-            template.put("start_date", LocalDate.now(Plan.BEIJING).toString())
+            template.put("start_date", LocalDate.now(ZoneId.of("Asia/Shanghai")).toString())
             writeText(templateFile, template.toString(2))
         }
         val template = try {
@@ -31,6 +32,22 @@ class LocalStore(context: Context) {
         }
         validateTemplate(template)
         return template
+    }
+
+    @Throws(IOException::class, JSONException::class)
+    fun importTemplate(text: String) {
+        val template = try {
+            JSONObject(text)
+        } catch (error: JSONException) {
+            throw IOException("计划文件不是有效的 JSON。", error)
+        }
+        validateTemplate(template)
+
+        val state = loadState()
+        removeGeneratedPlans(state)
+        ensureTenDayPlan(state, template)
+        saveState(state)
+        writeText(templateFile, template.toString(2))
     }
 
     @Throws(IOException::class, JSONException::class)
@@ -60,13 +77,13 @@ class LocalStore(context: Context) {
 
     fun ensureTenDayPlan(state: JSONObject, template: JSONObject) {
         val templateId = template.getString("template_id")
-        val imported = state.optJSONArray("plan_imports") ?: JSONArray().also {
+        val existingImports = state.optJSONArray("plan_imports") ?: JSONArray().also {
             state.put("plan_imports", it)
         }
-        if ((0 until imported.length()).any { imported.optString(it) == templateId }) return
-        if (state.optJSONArray("plans")?.let { plans ->
-                (0 until plans.length()).any { plans.optJSONObject(it)?.has("importId") == true }
-            } == true) return
+        if ((0 until existingImports.length()).any { existingImports.optString(it) == templateId }) return
+        removeGeneratedPlans(state)
+        val imported = JSONArray()
+        state.put("plan_imports", imported)
 
         val plans = state.optJSONArray("plans") ?: JSONArray().also { state.put("plans", it) }
         val start = LocalDate.parse(template.getString("start_date"))
@@ -102,6 +119,17 @@ class LocalStore(context: Context) {
             }
         }
         imported.put(templateId)
+    }
+
+    private fun removeGeneratedPlans(state: JSONObject) {
+        val plans = state.optJSONArray("plans") ?: JSONArray()
+        val retained = JSONArray()
+        for (index in 0 until plans.length()) {
+            val plan = plans.optJSONObject(index) ?: continue
+            if (!plan.has("importId")) retained.put(plan)
+        }
+        state.put("plans", retained)
+        state.put("plan_imports", JSONArray())
     }
 
     private fun validateTemplate(template: JSONObject) {

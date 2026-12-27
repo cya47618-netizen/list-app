@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """GitHub update metadata and download verification tests."""
 import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -36,13 +37,13 @@ class FakeResponse:
 def release_with_asset(content=b"new exe", digest=None):
     digest = digest or hashlib.sha256(content).hexdigest()
     return {
-        "tag_name": "v1.0.1",
+        "tag_name": "windows-v1.0.3",
         "body": "Release notes",
         "assets": [{
             "name": "List.exe",
             "digest": "sha256:" + digest,
             "size": len(content),
-            "browser_download_url": "https://github.com/cya47618-netizen/list-app/releases/download/v1.0.1/List.exe",
+            "browser_download_url": "https://github.com/cya47618-netizen/list-app/releases/download/windows-v1.0.3/List.exe",
         }],
     }
 
@@ -62,7 +63,7 @@ class TestUpdater(unittest.TestCase):
         with mock.patch.object(updater, "_read_latest_release", return_value=release):
             result = updater.check_for_update()
         self.assertEqual(result["status"], "available")
-        self.assertEqual(result["latest_version"], "1.0.1")
+        self.assertEqual(result["latest_version"], "1.0.3")
 
         release["assets"][0]["digest"] = ""
         with mock.patch.object(updater, "_read_latest_release", return_value=release):
@@ -80,7 +81,7 @@ class TestUpdater(unittest.TestCase):
             with mock.patch.object(updater, "_read_latest_release", return_value=release), \
                     mock.patch.object(updater, "urlopen", return_value=FakeResponse(content)):
                 staged, executable = updater.stage_update(
-                    "1.0.1", executable=target, frozen=True)
+                    "1.0.3", executable=target, frozen=True)
             try:
                 self.assertEqual(executable, target)
                 with open(staged, "rb") as file:
@@ -98,10 +99,22 @@ class TestUpdater(unittest.TestCase):
             with mock.patch.object(updater, "_read_latest_release", return_value=release), \
                     mock.patch.object(updater, "urlopen", return_value=FakeResponse(content)):
                 with self.assertRaisesRegex(updater.UpdateError, "SHA-256"):
-                    updater.stage_update("1.0.1", executable=target, frozen=True)
+                    updater.stage_update("1.0.3", executable=target, frozen=True)
                 with self.assertRaisesRegex(updater.UpdateError, "EXE"):
-                    updater.stage_update("1.0.1", executable=target, frozen=False)
+                    updater.stage_update("1.0.3", executable=target, frozen=False)
             self.assertEqual(os.listdir(td), ["List.exe"])
+
+    def test_selects_newest_windows_release_not_android_release(self):
+        releases = [
+            {"tag_name": "android-v9.0.0", "assets": []},
+            {"tag_name": "windows-v1.0.3", "assets": []},
+            {"tag_name": "windows-v1.0.10", "assets": []},
+            {"tag_name": "windows-v2.0.0", "draft": True},
+        ]
+        response = FakeResponse(json.dumps(releases).encode("utf-8"))
+        with mock.patch.object(updater, "urlopen", return_value=response):
+            selected = updater._read_latest_release()
+        self.assertEqual(selected["tag_name"], "windows-v1.0.10")
 
 
 if __name__ == "__main__":

@@ -98,6 +98,43 @@ class TestApi(unittest.TestCase):
         with open(private_path, "r", encoding="utf-8") as file:
             self.assertEqual(file.read(), "{invalid")
 
+    def test_import_plan_template_saves_private_template_and_replaces_generated_plans(self):
+        private_template = os.path.join(self.td.name, "data", "plans.json")
+        previous_state_path = list_app.STATE_PATH
+        list_app.STATE_PATH = os.path.join(self.td.name, "data", "state.json")
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_template):
+            template = self.api.get_plan_template()
+        template["template_id"] = "imported-local-template"
+        template["rounds"][0]["title"] = "导入后的安排"
+        state = core.State(
+            plans=[
+                {"id": "generated", "importId": "example-plan-v1"},
+                {"id": "personal-calendar-item", "title": "保留日程"},
+            ],
+            plan_imports=["example-plan-v1"],
+        )
+        core.save_state(list_app.STATE_PATH, state)
+        try:
+            with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_template):
+                result = self.api.import_plan_template(json.dumps(template, ensure_ascii=False))
+                stored_template = list_app.load_user_plan_template()
+            stored_state = core.load_state(list_app.STATE_PATH)
+        finally:
+            list_app.STATE_PATH = previous_state_path
+        self.assertTrue(result["ok"])
+        self.assertEqual(stored_template["template_id"], "imported-local-template")
+        self.assertEqual(stored_state.plans, [{"id": "personal-calendar-item", "title": "保留日程"}])
+        self.assertEqual(stored_state.plan_imports, [])
+
+    def test_invalid_plan_import_does_not_replace_private_template(self):
+        private_path = os.path.join(self.td.name, "data", "plans.json")
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            original = self.api.get_plan_template()
+            result = self.api.import_plan_template("{invalid")
+            stored = list_app.load_user_plan_template()
+        self.assertFalse(result["ok"])
+        self.assertEqual(stored, original)
+
 
 if __name__ == "__main__":
     unittest.main()
