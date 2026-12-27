@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+
+# Local schedules, check-ins, and app state
+/data/
+/windows/data/
+*.local.json
+**/plans.json
+**/state.json
+**/state.json.backup
+
+# Generated Windows packages and build output
+/windows/build/
+/windows/dist/
+/windows/*.spec
+
+# Android build output and local signing material
+/android/.gradle/
+/android/local.properties
+/android/app/build/
+**/*.apk
+**/*.aab
+**/*.jks
+**/*.keystore
+**/*.p12

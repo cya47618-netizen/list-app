@@ -1,0 +1,72 @@
+{
+  "template_id": "example-plan-v1",
+  "display_name": "",
+  "start_date": null,
+  "rounds": [
+    {
+      "key": "block1",
+      "title": "学习时段一",
+      "start": "08:00",
+      "end": "08:50",
+      "task": "安排一项学习任务",
+      "standard": "完成后记录结果"
+    },
+    {
+      "key": "block2",
+      "title": "学习时段二",
+      "start": "09:00",
+      "end": "09:50",
+      "task": "继续当天的学习安排",
+      "standard": "完成后记录结果"
+    },
+    {
+      "key": "block3",
+      "title": "学习时段三",
+      "start": "10:00",
+      "end": "10:50",
+      "task": "安排一项练习或阅读任务",
+      "standard": "完成后记录结果"
+    },
+    {
+      "key": "block4",
+      "title": "学习时段四",
+      "start": "14:00",
+      "end": "14:50",
+      "task": "安排一项学习任务",
+      "standard": "完成后记录结果"
+    },
+    {
+      "key": "block5",
+      "title": "学习时段五",
+      "start": "16:00",
+      "end": "16:50",
+      "task": "安排一项练习或复盘任务",
+      "standard": "完成后记录结果"
+    },
+    {
+      "key": "review",
+      "kind": "review",
+      "title": "复习时段",
+      "start": "20:00",
+      "end": "20:30",
+      "task": "复习到期内容并回顾当天重点",
+      "standard": "标记尚未掌握的内容"
+    }
+  ],
+  "days": [
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"},
+    {"review": "按记忆曲线复习，并回顾当天内容"}
+  ],
+  "subjects": [
+    {"label": "学习", "keys": ["block1", "block2", "block3", "block4", "block5"]},
+    {"label": "复习", "keys": ["review"]}
+  ]
+}

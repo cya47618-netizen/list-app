@@ -1,0 +1,38 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install build dependencies
+        run: python -m pip install -r windows/requirements.txt pyinstaller
+      - name: Run tests
+        run: python -m unittest discover -s windows/tests -v
+      - name: Build Windows app
+        run: |
+          $root = $env:GITHUB_WORKSPACE
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          python -c "import re,sys; assert re.fullmatch(r'\d+\.\d+\.\d+', sys.argv[1])" $version
+          Set-Content -Path "$env:RUNNER_TEMP\version.txt" -Value $version -NoNewline -Encoding Ascii
+          python -m PyInstaller --noconfirm --clean --onefile --windowed `
+            --name List --icon "$root\windows\assets\kit.ico" `
+            --add-data "$root\windows\web;web" --add-data "$root\windows\assets;assets" `
+            --add-data "$env:RUNNER_TEMP\version.txt;." `
+            --distpath "$root\windows\dist" --workpath "$root\windows\build" --specpath "$root\windows\build" `
+            "$root\windows\list_app.py"
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: windows/dist/List.exe
