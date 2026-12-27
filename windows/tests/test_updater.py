@@ -83,7 +83,7 @@ class TestUpdater(unittest.TestCase):
                 staged, executable = updater.stage_update(
                     "1.0.3", executable=target, frozen=True)
             try:
-                self.assertEqual(executable, target)
+                self.assertTrue(os.path.samefile(executable, target))
                 with open(staged, "rb") as file:
                     self.assertEqual(file.read(), content)
             finally:
