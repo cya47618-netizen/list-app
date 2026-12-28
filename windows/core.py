@@ -37,11 +37,6 @@ def _hm(s: str) -> int:
 
 DEFAULT_ROUNDS: tuple[Round, ...] = ()
 
-PASS_ROUNDS = 4    # 达标
-GOOD_ROUNDS = 5    # 优秀
-FULL_ROUNDS = 6    # 拉满
-
-
 def configure_schedule(rounds: tuple[Round, ...], start: date | None,
                        days: int) -> None:
     """Load the user's private schedule without keeping it in source defaults."""
@@ -61,7 +56,7 @@ def now_tokyo() -> datetime:
 
 def plan_day_index(today: date, start: date | None = None,
                    days: int | None = None) -> int | None:
-    """10 天计划的第几天（1 起）；不在计划期内返回 None。"""
+    """计划中的第几天（1 起）；不在计划期内返回 None。"""
     start = PLAN_START if start is None else start
     days = PLAN_DAYS if days is None else days
     if start is None or days <= 0:
@@ -228,14 +223,10 @@ def ebbinghaus_due(study_log: dict[str, list[str]], today: date) -> list[tuple[i
     return due
 
 
-def verdict(done_count: int) -> str:
-    if done_count >= FULL_ROUNDS:
-        return "6轮拉满"
-    if done_count >= GOOD_ROUNDS:
-        return "5轮优秀"
-    if done_count >= PASS_ROUNDS:
-        return "4轮达标"
-    return f"还差 {PASS_ROUNDS - done_count} 轮达标"
+def verdict(done_count: int, total_count: int | None = None) -> str:
+    total = max(0, done_count) if total_count is None else max(0, total_count)
+    done = min(max(0, done_count), total)
+    return f"已完成 {done} / {total} 轮"
 
 
 # ---------------- 本地数据（JSON） ----------------

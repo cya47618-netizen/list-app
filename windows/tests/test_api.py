@@ -82,10 +82,11 @@ class TestApi(unittest.TestCase):
         with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
             template = self.api.get_plan_template()
         self.assertTrue(os.path.isfile(private_path))
-        self.assertEqual(len(template["rounds"]), len(core.DEFAULT_ROUNDS))
+        self.assertEqual(len(template["phases"][0]["rounds"]), len(core.DEFAULT_ROUNDS))
         self.assertIsNotNone(template["start_date"])
-        self.assertEqual(template["template_id"], "example-plan-v1")
-        self.assertEqual(template["rounds"][0]["title"], "学习时段一")
+        self.assertEqual(template["template_id"], "generic-plan-v2")
+        self.assertEqual(template["total_days"], 30)
+        self.assertEqual(template["phases"][0]["rounds"][0]["title"], "学习轮次一")
 
     def test_invalid_private_plan_is_reported_without_replacing_it(self):
         private_path = os.path.join(self.td.name, "data", "plans.json")
@@ -105,7 +106,7 @@ class TestApi(unittest.TestCase):
         with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_template):
             template = self.api.get_plan_template()
         template["template_id"] = "imported-local-template"
-        template["rounds"][0]["title"] = "导入后的安排"
+        template["phases"][0]["rounds"][0]["title"] = "导入后的安排"
         state = core.State(
             plans=[
                 {"id": "generated", "importId": "example-plan-v1"},
@@ -125,6 +126,60 @@ class TestApi(unittest.TestCase):
         self.assertEqual(stored_template["template_id"], "imported-local-template")
         self.assertEqual(stored_state.plans, [{"id": "personal-calendar-item", "title": "保留日程"}])
         self.assertEqual(stored_state.plan_imports, [])
+
+    def test_template_accepts_one_and_ninety_days_and_rejects_out_of_range(self):
+        private_path = os.path.join(self.td.name, "data", "plans.json")
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            template = self.api.get_plan_template()
+            one_day = dict(template, template_id="one-day", phases=[dict(template["phases"][0], days=1)])
+            ninety_days = dict(template, template_id="ninety-days", phases=[dict(template["phases"][0], days=90)])
+            too_many = dict(template, template_id="too-many", phases=[dict(template["phases"][0], days=91)])
+            self.assertTrue(self.api.import_plan_template(json.dumps(one_day))["ok"])
+            self.assertTrue(self.api.import_plan_template(json.dumps(ninety_days))["ok"])
+            result = self.api.import_plan_template(json.dumps(too_many))
+        self.assertFalse(result["ok"])
+        self.assertIn("90", result["message"])
+        self.assertIn("第 ", result["message"])
+
+    def test_invalid_phase_reports_source_line(self):
+        private_path = os.path.join(self.td.name, "data", "plans.json")
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            template = self.api.get_plan_template()
+        template["phases"][0]["days"] = 0
+        text = json.dumps(template, ensure_ascii=False, indent=2)
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            result = self.api.import_plan_template(text)
+        self.assertFalse(result["ok"])
+        self.assertIn("第 ", result["message"])
+        self.assertIn("行", result["message"])
+
+    def test_invalid_later_round_reports_its_own_line(self):
+        private_path = os.path.join(self.td.name, "data", "plans.json")
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            template = self.api.get_plan_template()
+        template["phases"][1]["rounds"][0]["standard"] = ""
+        text = json.dumps(template, ensure_ascii=False, indent=2)
+        expected_line = next(
+            index for index, line in enumerate(text.splitlines(), start=1)
+            if '"standard": ""' in line
+        )
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            result = self.api.import_plan_template(text)
+        self.assertFalse(result["ok"])
+        self.assertIn("第 {} 行".format(expected_line), result["message"])
+
+    def test_imports_compressed_ninety_day_multiphase_template(self):
+        fixture = os.path.join(os.path.dirname(__file__), "fixtures", "plans.compact.json")
+        with open(fixture, "r", encoding="utf-8") as source:
+            text = source.read()
+        private_path = os.path.join(self.td.name, "data", "plans.json")
+        with mock.patch.object(list_app, "PLAN_TEMPLATE_PATH", private_path):
+            result = self.api.import_plan_template(text)
+            imported = list_app.load_user_plan_template()
+        self.assertTrue(result["ok"], result.get("message"))
+        self.assertEqual(imported["total_days"], 90)
+        self.assertEqual([phase["name"] for phase in imported["phases"]],
+                         ["基础阶段", "强化阶段", "复盘阶段"])
 
     def test_invalid_plan_import_does_not_replace_private_template(self):
         private_path = os.path.join(self.td.name, "data", "plans.json")

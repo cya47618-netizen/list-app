@@ -53,10 +53,9 @@ class TestPlan(unittest.TestCase):
         self.assertIsNone(core.plan_day_index(date(2026, 1, 11)))
         self.assertEqual(core.plan_progress_percent(date(2026, 1, 5)), 50)
 
-    def test_verdict(self):
-        self.assertIn("达标", core.verdict(4))
-        self.assertIn("优秀", core.verdict(5))
-        self.assertIn("拉满", core.verdict(6))
+    def test_verdict_uses_template_round_total(self):
+        self.assertEqual(core.verdict(3, 5), "已完成 3 / 5 轮")
+        self.assertEqual(core.verdict(7, 7), "已完成 7 / 7 轮")
 
 
 class TestFocusTimer(unittest.TestCase):
